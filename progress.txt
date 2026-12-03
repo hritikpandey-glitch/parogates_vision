@@ -1,0 +1,326 @@
+PAROGATES VISION — PROJECT HANDOVER FOR THE NEXT CLAUDE AGENT
+================================================================
+Last updated: 2026-12-03 (by Claude, end of the build session on the original Jetson)
+
+Read this whole file before changing anything. It explains what the system is, how it is built, how it
+talks to the cloud, what has been done, the rules the owner cares about, and what is left to do.
+Secrets are NOT in this file (the GitHub repo is public): see section 9.
+
+
+0. QUICK START ON A NEW MACHINE
+-------------------------------
+The code comes from GitHub (https://github.com/hritikpandey-glitch/parogates_vision). The private data
+comes from a separate archive the owner copies over by USB / scp:
+    parogates-data-2026-12-03.tar.zst  (+ .sha256)   — made on the old Jetson in /mnt/ssd/parogates-transfer/
+It holds: data/ (models, face data, licence, camera config, spool, training sets, logs), .env,
+.env.secrets (the Anthropic API key) and parogates-vision.service.
+
+    git clone https://github.com/hritikpandey-glitch/parogates_vision.git parogates-vision
+    cd parogates-vision
+    sha256sum -c parogates-data-2026-12-03.sha256
+    tar --use-compress-program=zstd -xf parogates-data-2026-12-03.tar.zst
+    chmod 600 .env .env.secrets
+
+Then, on the new machine (none of this carries over):
+  1. Python env: python3 -m venv venv. On a Jetson (JetPack 6.2) follow README "Install": torch/torchvision
+     from https://pypi.jetson-ai-lab.io/jp6/cu126, then requirements.txt, then
+     `pip install --no-deps ultralytics==8.4.115`. NEVER install opencv-python into the venv (use the system
+     OpenCV with GStreamer). On the old Jetson torch also needed the cuDSS library in /opt/cudss
+     (LD_LIBRARY_PATH). On an x86 PC with an NVIDIA GPU, use normal torch + TensorRT wheels instead.
+  2. Rebuild TensorRT engines (.engine files are tied to the exact GPU + TensorRT version):
+       venv/bin/python scripts/export_engines.py          # yolo11s detector + DINOv2 embedder
+       venv/bin/python scripts/build_face_models.py       # SCRFD, ArcFace, OSNet
+       bash scripts/install_fire_model.sh                 # fire/smoke YOLOv8n (D-Fire)
+     The pose engine (yolo11n-pose) and phone classifier (yolo11s-cls) are exported the same way
+     (see vision/engine/pose.py, vision/engine/phone_cls.py, scripts/train_phone_cls.py).
+     The service loads an engine through FastYolo (vision/detector.py): Ultralytics engine format =
+     4-byte little-endian length + JSON metadata (must contain "names") + raw TensorRT plan.
+  3. Licence: bound to /etc/machine-id (vision/licensing.py device_id = sha256(machine-id)). The old
+     licence will NOT verify on a new machine. Issue/move a licence in the cloud portal, then open
+     http://<new-ip>:8090/setup and activate (upload the activation file).
+  4. Settings: check DATA_DIR in .env and the paths in parogates-vision.service; install the service:
+       sudo cp parogates-vision.service /etc/systemd/system/ && sudo systemctl daemon-reload
+       sudo systemctl enable --now parogates-vision          # enable = start at boot (it was disabled!)
+  5. Network: the device must reach the cloud backend and the cameras. Give everything fixed IPs
+     (DHCP changes broke us repeatedly — see section 8).
+  6. Run the tests: venv/bin/python -m pytest -q tests/   (188 pass; tests/test_decision.py can fail only
+     while the live service holds the GPU — re-run it alone).
+  7. Do not run the old and the new device against the cloud at the same time (the spool would upload twice).
+
+
+1. WHAT THE SYSTEM IS
+---------------------
+An on-prem AI "edge device" (originally an NVIDIA Jetson Orin Nano 8 GB, JetPack 6.2, TensorRT 10.3,
+IP 192.168.168.77, port 8090) of the Parogates / easycomm video analytics platform.
+
+  Cameras (RTSP, CP Plus) ──> THIS DEVICE (Python, FastAPI, TensorRT) ──> Parogates CLOUD (Node.js/Express)
+                                 │   runs AI events, keeps an offline spool       │ portal for the company admin:
+                                 │   local dashboard on :8090 (React)             │ cameras, events, zones/areas,
+                                 └── optional: Claude API second opinion          │ Event Monitoring, licences
+
+Two product lines live in this one service:
+  A. EVENT ENGINE (main, current work): the cloud tells the device which cameras and AI events to run
+     (GET /edge/config); the device detects, tracks, decides and reports incidents (POST /edge/incidents)
+     with snapshots, sends a heartbeat with model status, and serves a live view. Office use case:
+     phone usage, desk time, away from desk, attendance by face, unknown person, grouping, head count,
+     fire/smoke, restricted/scene areas, camera health, device health.
+  B. PRODUCT COUNTING JOBS (original, older): the backend starts "jobs" (vision/api.py, X-Device-Key)
+     that count products on a conveyor: detect -> track -> DINOv2 embed -> match the product gallery
+     (images + 3D renders, render3d.py) -> count on a line -> report to the job's callbackUrl.
+     mock_backend/ is its test stub. Still works, rarely touched now.
+
+The cloud is NOT in this repo. Never change the cloud from here: when the cloud needs a change, write a
+prompt for the cloud's Claude (the owner pastes it there). The API contract must not change.
+
+
+2. REPO STRUCTURE (what each file does)
+---------------------------------------
+vision/main.py            service entry (python -m vision.main): builds services, licence, engine, uploader,
+                          config sync, heartbeat, Claude; FastAPI app on :8090
+vision/config.py          Settings from env: reads .env THEN .env.secrets (later wins)
+vision/licensing.py       cloud activation/verify (/licensing/verify), offline grace, device id from machine-id
+vision/setup_api.py       /setup page (licence activation)          vision/admin_auth.py  local admin password
+vision/ui_api.py          /ui/api/* for the React dashboard (dashboard, live MJPEG, snapshots, logs)
+vision/api.py, jobs.py, pipeline.py, gallery.py, catalog.py, embedder.py, render3d.py, reporter.py,
+counting.py, sources.py, preview.py, tracking.py, schemas.py, run.py   -> product-counting jobs (line B)
+vision/detector.py        YOLO detector; class FastYolo runs Ultralytics-exported TRT engines directly
+                          (CPU resize, GPU letterbox, torchvision batched_nms) — ~35 ms faster than Ultralytics
+vision/tracking.py        ByteTrack wrapper; INSTANT_CONF=0.6 activates clear new tracks at once
+vision/telemetry.py, monitor.py, logutil.py   device metrics, history, JSON logs (DATA_DIR/logs)
+
+vision/engine/            THE EVENT ENGINE
+  core.py          Engine: cameras + handlers from the effective config, detection loop (tiled detection of
+                   wide frames), zoomed per-person phone scan, fire scan, chair checks, emit() -> identity ->
+                   Claude verify -> spool. CameraRuntime.build() = handlers per camera (logs unsupported).
+  handlers.py      EVENT_HANDLERS registry (code -> handler class) + all event logic (see section 4)
+  rules.py         Confirm (N-of-M), Cooldown, IntervalTotal, HeadCount, clusters
+  geometry.py      point_in_polygon (feet = bottom-centre), LineCounter, schedules (wrap midnight),
+                   polygon_area, box_polygon_overlap
+  config_sync.py   GET /edge/config (If-None-Match), cache data/engine/config.json, effective_config()
+                   (licence filter), diff(), apply_stream_overrides() (data/engine/stream_overrides.json)
+  edge.py          cloud client: Authorization: License <key>, X-Device-Id; 401 -> verify, 403 -> stop
+  spool.py         SQLite outbox data/engine/spool.db + snapshot JPEGs; uploader.py sends oldest first
+  health.py        DeviceMonitor (device events), CloudReporter (heartbeat, health.models, previews, live)
+  streams.py       one decoder thread per camera (GStreamer nvv4l2 H.265 or ffmpeg), newest frame only
+  live.py, overlay.py  live view at camera fps with AI boxes/zones/HUD
+  identity.py      employee identity on tracks (face votes lock emp_ id; body re-ID OSNet; LostRegistry
+                   re-attaches people who come back to the same seat within SEAT_SEC=900)
+  face_gallery.py  GET /edge/faces -> face prints; live prints learned from clear repeat matches (live.npz)
+  face_models.py, face_worker.py  SCRFD detect, ArcFace prints, OSNet body prints; worker only searches
+                   tiles with heads of due tracks, duty-capped so the detector is not starved
+  person_registry.py  auto person IDs (per_…) for faces not on the employee list
+  pose.py          yolo11n-pose: is the phone in a hand / at the ear ("hand", "call", "near hand")
+  phone_cls.py     yolo11s-cls "person using phone" classifier
+  claude_vision.py Claude second opinion on office alerts + scene audit every 60 s
+  trt_runner.py    tiny TensorRT runner
+
+frontend/          React + Vite + TS dashboard (served from frontend/dist after `npm run build`;
+                   dist is NOT in git — build it). Pages: Overview, Cameras, LiveView, Events, Jobs,
+                   Products, Licence, Logs, System, office/* (AiCameras, Attendance, Desks, Phone, ...)
+scripts/           export_engines.py, build_face_models.py, install_fire_model.sh, replay.py (dry run of a
+                   video + config JSON, prints incidents, no upload), train_* , evaluate.py, make_test_data.py
+tests/             test_engine.py, test_faces.py, test_restricted.py (zones/areas), test_counting.py,
+                   test_licensing.py, test_reporter_catalog.py, test_decision.py
+mock_cloud/        offline stub of the cloud licensing + edge API (127.0.0.1:5050)
+mock_backend/      stub of the product-counting backend
+docs/cloud-auto-person-ids.md   note for the cloud about per_ person IDs
+data/ (NOT in git) models/, faces/, license/, engine/ (config.json with camera passwords, spool.db,
+                   snapshots), training/ (3.3 GB), videos/, logs/, admin.json
+
+
+3. CLOUD CONTRACT (device side; base <CLOUD_URL>/api/v1, swagger at /api/v1/docs, spec at
+   /api/v1/docs/openapi.json)
+--------------------------------------------------------------------------------------------
+Headers: Authorization: License <licence key>; X-Device-Id: <device id>
+GET  /edge/config      poll every upload.configPollSeconds (60 s), If-None-Match: <version> -> 304.
+                       Re-download when heartbeat answer's configVersion differs.
+                       cameras[].events[] = {code, name, category, kind (alert|count|info), severity,
+                       priority, areaType?, areaId?, settings{minConfidence, cooldownSeconds,
+                       schedule{from,to}|null (site local time, may wrap midnight), zone [[x,y]...] (0-1,
+                       y from top), line {from:{x,y},to:{x,y},direction}|null, threshold, zoneName?}}
+                       deviceEvents[] same shape. upload{maxBatch 10, snapshotMaxKb 800,
+                       heartbeatSeconds 60, countIntervalSeconds 60}. timezone (e.g. Africa/Johannesburg).
+POST /edge/incidents   {incidents:[{id (uuid), cameraId, eventCode, occurredAt (ISO UTC), confidence 0-1,
+                       value number|null, details{} <= 4 KB, snapshot base64 JPEG}]} -> accepted /
+                       duplicates / rejected (log rejected, never resend). Spool offline, oldest first,
+                       cloud accepts up to 30 days old. Unlicensed events are rejected.
+POST /edge/heartbeat   every 60 s; health.models[] = {key <= 30 chars, status running|loading|stopped|error,
+                       fps, message <= 200 chars}, max 20 entries. Every config event that cannot run is
+                       listed as stopped with a reason ("<code>: no handler in software 2.0.0").
+GET  /edge/faces       employee face list (photos) for recognition.
+POST /licensing/verify licence refresh (also run when the config has an event the licence copy lacks).
+Rules: duration events (mobile_phone_usage, away_from_desk, desk_working_time) send value = seconds of
+THAT entry only; long uses send details.phase "ongoing" entries with the extra seconds and
+details.durationSec = total so far (the portal sums per person). Counts send one entry per
+countIntervalSeconds. Identity in details: employeeId, employeeCode, faceScore, via — or personId
+(per_…) for people not on the list. The device never sends names (privacy); the cloud resolves
+employeeName from employeeId.
+
+
+4. EVENTS THE DEVICE RUNS (vision/engine/handlers.py EVENT_HANDLERS)
+--------------------------------------------------------------------
+Counting:      person_counting, visitor_counting, passenger_counting, people_flow_analysis,
+               vehicle_entry/exit, traffic_vehicle_count, school_bus_count, bottle_counting, object_counted
+Level/held:    head_count, queue_too_long, inventory_mismatch, office_grouping
+Office:        desk_working_time, away_from_desk (shared SeatModel), mobile_phone_usage (PhoneHandler:
+               zoomed per-person phone scan + pose hand check, CONFIRM_SEC 0.6, MIN_HITS 3; look-alikes
+               cup/bottle/remote/mouse/book suppressed; phone still on a desk ignored), employee_attendance,
+               unknown_person_detected (face models)
+Safety:        fire_smoke, fire_detection, fire_detected, fire_alarm, smoke_detection, smoke_detected
+               (FireHandler; fire model data/models/fire/fire_smoke.engine, YOLOv8n D-Fire, AGPL-3.0;
+               scan every 0.5 s, 2 hits in 3 s, default conf 0.45, cooldown 60 s)
+Zones / scene areas (one config entry PER DRAWN AREA; state keyed camera + code + areaId):
+               restricted_area_entry/_exit, temple_zone_entry/_exit, hazard_zone_entry/_exit,
+               defect_area_entry/_exit  -> ZoneVisits: inside = feet (box bottom-centre) in the polygon;
+                   entry after 3 consecutive frames AND 0.5 s; exit after 1.5 s outside or 3 s lost;
+                   tracker ID switch -> new track near a lost stay takes it over (no new entry/exit);
+                   cooldown per track AND per identified person; schedule: no entries outside it, exits
+                   still sent; exit value = seconds inside, same trackId/enteredAt as the entry.
+                   Temple areas (drawn on a wall shrine) ALSO count a person whose box covers >= 15% of the
+                   area (AREA_OVERLAP) — feet of people praying are hidden behind desks.
+               wall_collision (zone, or a drawn line -> thin band), wall_breach, custom_area_entry,
+               storage_area_access, shadow_area_presence (one alert per person entering)
+               temple_area_crowd (>= threshold people, default 5, for 10 s)
+               work_area_unattended (nobody for threshold s, default 300; box centre)
+               parking_overstay (vehicle stays > threshold, default 3600 s)
+               doorway_blocked, assembly_point_blocked (any object/person stays > threshold, default 120 s)
+               details always carry areaId, areaType, zone (= zoneName or areaType).
+               Config update: unchanged areas keep their state; removed areas are dropped, no exit.
+Camera health: camera_offline, video_stream_lost, camera_blurred, low_light, camera_obstruction,
+               camera_tampering
+Device events (health.py DeviceMonitor): high_cpu_usage, high_gpu_usage, device_overheating, low_storage,
+               processing_delay, ai_model_failure, network_disconnected, database_failure
+NOT supported (reported stopped with reason): defect_area_change (needs change-detection model),
+               PPE (hairnet/gloves/apron/face_mask), pose events (fall_detection, person_fallen,
+               slip_and_fall, table_occupancy, guest_waiting_unattended), custom-object counts
+               (box/pallet/package/production, uncovered_food, kitchen_floor_spill, rodent, cash_drawer).
+
+Claude second opinion (vision/engine/claude_vision.py, model claude-opus-5-5, key in .env.secrets):
+office alerts (VERIFY_CODES) wait for Claude's verdict (rejected -> dropped); scene audit every 60 s;
+~ $0.018 per call. Without a key the device works locally only.
+
+
+5. OPERATIONS (old Jetson; adjust paths on a new machine)
+---------------------------------------------------------
+Service:   sudo systemctl restart|status|stop parogates-vision ; journalctl -u parogates-vision -f
+Dashboard: http://<device-ip>:8090/   setup: /setup   health JSON: /health
+Dashboard data: /ui/api/dashboard?resultSeq=0 (engine.results = recent incidents),
+               /ui/api/engine/cameras/<cameraId>/live.mjpg, /ui/api/engine/snapshots/<seq>.jpg
+Dry run:   venv/bin/python scripts/replay.py --video clip.mp4 --config cfg.json --snapshots out/
+Tests:     venv/bin/python -m pytest -q tests/
+Jetson GPU memory: 8 GB is shared by CPU+GPU. With the desktop + VS Code open the service once failed to
+           start (NvMap error 12 / CUDA out of memory). Fix: stop service, `sync; echo 3 >
+           /proc/sys/vm/drop_caches` (root), start again. Prefer running headless.
+Camera address changed? Fix the stream URL in the portal. Emergency device-side fix: create
+           data/engine/stream_overrides.json {"<cameraId>": {"from": "<old ip>", "to": "<new ip>"}}
+           (applies only while the cloud still sends the old IP; delete it afterwards).
+
+
+6. HISTORY — WHAT WAS DONE (in order)
+-------------------------------------
+- Product-counting service (jobs, DINOv2 gallery, 3D renders, mock backend) — the original project.
+- Licence activation against the cloud (/setup), edge event engine (config sync, spool, uploader,
+  heartbeat, previews, live view), office events, camera/device health events.
+- Live view: boxes drawn only when labelled (no grey/white boxes), alert border; ~20 fps live,
+  ~4 AI fps per camera (8 max).
+- Speed: FastYolo direct TensorRT, tiled detection, instant track activation, face worker throttling.
+- Phone usage: zoomed per-person scan, pose hand check, look-alike suppression, resting-phone rule,
+  Claude verification; confirmed working on real use.
+- Fire/smoke event: D-Fire YOLOv8n model installed (install_fire_model.sh), no false positives seen.
+- Employee recognition: face list from cloud, live prints, body re-ID, auto person IDs (per_…).
+- Restricted Area Entry/Exit per the cloud spec (feet rule, flicker rules, pairing, schedule, cooldown),
+  heartbeat lists every non-running event, licence re-verify for unlicensed config events,
+  replay script. Live finding: tracker ID switches at a far door -> track hand-over + per-person cooldown;
+  separately drawn entry/exit zones -> exit follows the entry's zone.
+- Temple / hazard / defect / wall collision zone families, then the cloud's SCENE AREAS update (areaId,
+  same code many times per camera, state per area kept across config versions, other scene-area events).
+- Temple area fix: shrine drawn on the wall -> body-overlap rule (verified live: entries/exits).
+- Cloud backend IP moves: .37 -> .55 -> .54 -> .49 (CLOUD_URL in .env AND cloudUrl in
+  data/license/license.json — the licence file wins over .env at start-up).
+- Camera tracker 2 moved .87 -> .33 (DHCP); fixed in the portal; added stream_overrides support.
+- Git: repo created; .env committed on the owner's request; Anthropic key moved to .env.secrets because
+  GitHub push protection blocks it; data/ archived separately (not in git).
+
+
+7. CURRENT STATE (2026-12-03, old Jetson)
+-----------------------------------------
+- Software 2.0.0. 188 tests pass.
+- Cameras: "tracker" cam_4ee664d0a8d512b1 @ 192.168.168.64, "tracker 2" cam_5514d437b0265f0f @
+  192.168.168.33 (CP Plus, RTSP 554). Camera on-screen clock shows 01-01-2000 (fix in camera settings).
+- Cloud: http://192.168.168.49:5000 — was DOWN (connection refused) at handover; ~530 incidents waiting
+  in the spool, they upload automatically when the cloud is back.
+- Zones drawn: restricted area on both cameras (top-left doorway/aisle on "tracker" -> many genuine
+  passers-by alerts; owner advised to redraw), temple area on "tracker 2" (top-left shrine), wall areas.
+- Face enrolment: some employee photos rejected (too small/blurred); EMP-113 had only 1 usable photo.
+
+
+8. KNOWN ISSUES / FUTURE SCOPE
+------------------------------
+Must-do on the new system: rebuild engines, re-activate licence, enable service at boot, fixed IPs for
+device, cameras and cloud.
+Product / AI:
+  - defect_area_change: needs an area change-detection model (compare area vs. reference image).
+  - PPE events (hairnet, gloves, apron, mask): need a PPE detector.
+  - Pose events (fall_detection, person_fallen, slip_and_fall): pose model is present (phone hand check),
+    handlers not written yet.
+  - Custom object counts (box/pallet/package/production, rodent, spill): need custom-trained detectors.
+  - doorway_blocked / assembly_point_blocked only see COCO objects (chairs, bags, suitcases, people…),
+    not e.g. cardboard boxes.
+  - Temple: optional "same person returns within a short gap = same visit" merge for unidentified people.
+  - Phone: keep retraining the phone classifier with Claude-labelled crops (collect_phone_training).
+  - Recognition limits: side/back-facing and small faces (< ~80 px); better enrolment photos help.
+Cloud-side (write prompts for the cloud Claude, do not edit the cloud):
+  - Timezone should be Asia/Kolkata (config says Africa/Johannesburg) — schedules use it.
+  - Resolve employeeName from employeeId (device does not send names).
+  - Licence verifyUrl still points at an old IP (unused by the device).
+Ops / security:
+  - Rotate the Anthropic API key if it was ever exposed; keep it only in .env.secrets.
+  - POPIA notice for auto person IDs (per_…) and face data; never put data/faces in git.
+  - frontend/dist is not in git: run `cd frontend && npm install && npm run build`.
+  - tests/test_decision.py is GPU-contention flaky (passes alone).
+  - Live-view threads print a harmless RuntimeError at service shutdown (executor already shut down).
+
+
+9. RULES THE OWNER EXPECTS (follow them)
+----------------------------------------
+- Owner (GitHub: hritikpandey-glitch) writes short informal English; answer simply and practically,
+  explain what you checked, verify on the live system (logs, /health, snapshots), not only in tests.
+- Never print or log .env / .env.secrets contents, camera passwords or the licence key. Never put secrets
+  or face data in this file or in git. Keep data/ files private (mode 600/700).
+- The sudo password is NOT written anywhere in the repo: ask the owner for it.
+- The cloud is a separate system: never change it; give the owner a ready-to-paste prompt instead.
+  Do not change the API contract.
+- Ask before adding a new model or a large dependency.
+- If a safety classifier / permission prompt denies an action (e.g. loading a downloaded model pickle),
+  do not work around it — give the owner a script to run.
+- After a code change: run the tests, restart the service, check the logs and the live result.
+- Commits are authored as "hritikpandey-glitch <hritikpandey-glitch@users.noreply.github.com>".
+
+
+10. PROMPTS THAT SHAPED THE SYSTEM (summaries; reuse them as templates)
+------------------------------------------------------------------------
+10.1 Device prompt from the cloud team — "Restricted Area events, and every event the portal registers":
+     implement restricted_area_entry/_exit (feet rule, entry 3 frames + 0.5 s, exit 1.5 s outside or 3 s
+     lost, cooldown per track, schedule, minConfidence, entry snapshot with zone, exit value = dwell s,
+     details trackId/bbox/zone/phase/enteredAt/dwellSeconds/identity); one registry code -> handler;
+     shared settings handled the same way; report unsupported events in heartbeat as stopped; duration
+     events add up per person; counts per interval; replay/dry-run mode; tests (point-in-polygon incl.
+     concave + edges, walk in, stay 40 s, border jitter, cooldown, schedule). DONE.
+10.2 Cloud prompt written by Claude for the owner — "add temple/hazard/defect/wall events": register
+     temple_zone_*, hazard_zone_*, defect_area_*, wall_collision in the catalogue, ready only with a
+     drawn zone/line, licence options, Event Monitoring tabs, exit value summed per person. The cloud
+     then replaced it with scene areas (10.3).
+10.3 Device prompt from the cloud team — "zone events now come from Scene areas": events arrive with
+     category "scene_areas", areaType, areaId, settings.zone = the area, zoneName; same code can appear
+     many times per camera; key state by camera + code + areaId; pair exits per area; add areaId +
+     areaType to details; keep state of unchanged areas on a new config version, drop removed areas
+     without exit; run other scene-area events (wall_breach, temple_area_crowd, defect_area_change,
+     shadow_area_presence, work_area_unattended, storage_area_access, doorway_blocked, parking_overstay,
+     assembly_point_blocked, custom_area_entry) or report them stopped; tests (two hazard areas,
+     config update removing an area, wall_collision with zone only). DONE (defect_area_change stopped).
+10.4 Cloud prompt for the fire event: add fire_smoke to the catalogue (safety, alert, high/P1), no zone
+     required (optional zone limits it), details kind fire|smoke|fire+smoke, detections, firstSeen,
+     value = seconds burning; assign to cameras. DONE in the cloud.
+Template for a new cloud change: "Add <events> ... Do not change the edge API contract. Follow exactly
+how <existing event> is registered (category, readiness rule, drawing UI, Event Monitoring tab,
+licensing). Incidents arrive as: <value/details>. Add tests for catalogue, readiness and licence filter."
