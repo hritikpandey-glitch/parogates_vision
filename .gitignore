@@ -1,5 +1,6 @@
 # --- secrets: never in git (the repo is public) ---------------------------------------------------------
-.env
+# .env is committed on purpose (owner's decision); its API key lives in .env.secrets
+.env.secrets
 *.pem
 *.key
 

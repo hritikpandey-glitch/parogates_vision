@@ -11,7 +11,9 @@ VERSION = "2.0.0"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=str(PROJECT_DIR / ".env"), extra="ignore")
+    # .env (in git) then .env.secrets (not in git: API keys); the later file wins
+    model_config = SettingsConfigDict(env_file=(str(PROJECT_DIR / ".env"), str(PROJECT_DIR / ".env.secrets")),
+                                      extra="ignore")
 
     # --- identity / backend contract -------------------------------------------------
     vision_device_id: str = "jetson-orin-01"
