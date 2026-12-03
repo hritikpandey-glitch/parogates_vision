@@ -1,0 +1,29 @@
+[Unit]
+Description=Parogates Vision Node (edge AI product counting)
+After=network-online.target mnt-ssd.mount
+Wants=network-online.target
+RequiresMountsFor=/mnt/ssd
+# Never give up restarting (e.g. after the SSD was briefly missing).
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=easycommaidev
+Group=easycommaidev
+WorkingDirectory=/mnt/ssd/parogates-vision
+# "+" runs this one step as root: max clocks for consistent FPS.
+ExecStartPre=+/usr/bin/jetson_clocks
+ExecStart=/mnt/ssd/parogates-vision/venv/bin/python -m vision.main
+Restart=on-failure
+RestartSec=5
+# Graceful shutdown: stop jobs, flush spools (service allows itself 20 s).
+KillSignal=SIGTERM
+TimeoutStopSec=40
+Environment=PYTHONUNBUFFERED=1
+# Keep library caches/settings on the SSD, not the internal eMMC.
+Environment=YOLO_CONFIG_DIR=/mnt/ssd/parogates-vision/data/cache/ultralytics
+Environment=HF_HOME=/mnt/ssd/parogates-vision/data/models/hf
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

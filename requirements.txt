@@ -1,0 +1,42 @@
+# Parogates Vision Node — JetPack 6.2 (L4T 36.4.7), CUDA 12.6, TensorRT 10.3, Python 3.10.
+#
+# Install order matters (see README "Install"):
+#   1. python3 -m venv --system-site-packages venv
+#      (TensorRT and OpenCV-with-GStreamer come from JetPack, through system site-packages)
+#   2. torch / torchvision from NVIDIA's Jetson index, NOT PyPI (PyPI aarch64 wheels are CPU-only):
+#      pip install --index-url https://pypi.jetson-ai-lab.io/jp6/cu126 torch==2.10.0 torchvision==0.25.0
+#   3. pip install -r requirements.txt
+#   4. pip install --no-deps ultralytics==8.4.115
+#      (--no-deps: ultralytics would pull PyPI opencv-python, which hides JetPack's GStreamer build)
+#   5. re-run step 2 with --force-reinstall --no-deps if anything replaced torch
+#
+# Do NOT install opencv-python / opencv-python-headless into this venv.
+
+numpy==1.26.4            # JetPack's OpenCV 4.8 is built against numpy 1.x
+scipy==1.15.3
+fastapi==0.141.1
+uvicorn[standard]==0.52.1
+pydantic==2.13.4
+pydantic-settings==2.14.2
+httpx==0.28.1
+python-multipart==0.0.32
+psutil==7.2.2
+pillow==12.3.0
+polars==2.0.0            # ultralytics dependency
+ultralytics-thop==2.1.6  # ultralytics dependency
+lap==0.5.13              # ByteTrack assignment
+yt-dlp==2026.10.21
+trimesh==5.2.0
+pyrender==0.1.18         # headless 3D rendering (EGL)
+PyOpenGL==3.1.7          # pyrender pins an older one that breaks EGL
+networkx==3.4.2          # pyrender pins 2.2, which fails on Python 3.10
+onnx==1.22.0
+onnxslim==0.1.98
+transformers==4.57.1     # DINOv2 weights (facebook/dinov2-small, safetensors) for engine export / training
+safetensors==0.8.0
+huggingface_hub==0.36.2
+pytest==9.2.0
+
+# Provided by the system (apt / JetPack), listed for reference:
+#   tensorrt==10.3.0  opencv==4.8.0 (GStreamer + FFmpeg)  matplotlib==3.5.1  PyYAML==5.4.1
+#   cryptography==3.4.8 (python3-cryptography; Ed25519 licence verification)

@@ -1,0 +1,15 @@
+{
+  "id": 1,
+  "code": "PRD-001",
+  "name": "Sunflower Cooking Oil 2L",
+  "sku": "OIL-SUN-2L",
+  "category": "Edible Oils",
+  "detectionLabel": "bottle",
+  "dimensions": {
+    "length": 11,
+    "width": 11,
+    "height": 31,
+    "unit": "cm"
+  },
+  "updatedAt": "2026-10-29T09:58:00Z"
+}

@@ -1,0 +1,39 @@
+# --- secrets: never in git (the repo is public) ---------------------------------------------------------
+.env
+*.pem
+*.key
+
+# --- runtime data of the device: licence, camera passwords, staff face data, snapshots, spool, logs,
+#     training datasets and model engines (rebuilt with scripts/). Not source code.
+data/
+
+# --- Python / Node / tooling --------------------------------------------------------------------------
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+frontend/tsconfig.tsbuildinfo
+
+# --- images and videos -------------------------------------------------------------------------------
+*.mp4
+*.avi
+*.mkv
+*.mov
+*.webm
+*.h264
+*.h265
+*.jpg
+*.jpeg
+*.png
+*.bmp
+*.gif
+*.webp
+# ...except the web app's own icons / images
+!frontend/public/**
+!frontend/src/**
+
+# --- local test traffic of the mock backend (incident logs from test runs) ------------------------------
+mock_backend/received/
+runs/

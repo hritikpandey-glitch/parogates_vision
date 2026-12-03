@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Device Setup</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7; --surface: #fcfcfb; --surface-2: #f3f2ee; --hover: #eeede8;
+    --text: #0b0b0b; --text-2: #52514e; --muted: #898781;
+    --border: rgba(11,11,11,.10); --border-strong: rgba(11,11,11,.18);
+    --accent: #2a78d6; --accent-hover: #256abf; --accent-soft: rgba(42,120,214,.10);
+    --good: #0ca30c; --good-text: #006300; --good-soft: rgba(12,163,12,.10);
+    --warning: #fab219; --warning-text: #8a5d00; --warning-soft: rgba(250,178,25,.16);
+    --critical: #d03b3b; --critical-soft: rgba(208,59,59,.10);
+    --shadow: 0 1px 2px rgba(11,11,11,.04), 0 8px 24px rgba(11,11,11,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --page: #0d0d0d; --surface: #1a1a19; --surface-2: #222220; --hover: #2a2a28;
+      --text: #f0efec; --text-2: #c3c2b7; --muted: #898781;
+      --border: rgba(255,255,255,.10); --border-strong: rgba(255,255,255,.18);
+      --accent: #3987e5; --accent-hover: #5598e7; --accent-soft: rgba(57,135,229,.16);
+      --good-text: #0ca30c; --good-soft: rgba(12,163,12,.16);
+      --warning-text: #fab219; --warning-soft: rgba(250,178,25,.14);
+      --critical-soft: rgba(208,59,59,.18);
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --surface-2: #222220; --hover: #2a2a28;
+    --text: #f0efec; --text-2: #c3c2b7; --muted: #898781;
+    --border: rgba(255,255,255,.10); --border-strong: rgba(255,255,255,.18);
+    --accent: #3987e5; --accent-hover: #5598e7; --accent-soft: rgba(57,135,229,.16);
+    --good-text: #0ca30c; --good-soft: rgba(12,163,12,.16);
+    --warning-text: #fab219; --warning-soft: rgba(250,178,25,.14);
+    --critical-soft: rgba(208,59,59,.18);
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .logo { height: 40px; max-width: 160px; object-fit: contain; border-radius: 8px; }
+  .mark { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 700; background: linear-gradient(135deg, #2a78d6, #6250d6); }
+  .org-name { font-weight: 700; font-size: 16px; letter-spacing: -.01em; }
+  .org-sub { font-size: 12px; color: var(--muted); }
+  header .grow { flex: 1; }
+  header a { color: var(--accent); text-decoration: none; font-weight: 500; }
+
+  main { max-width: 880px; margin: 0 auto; padding: 28px 16px 48px; display: grid; gap: 20px; }
+  h1 { font-size: 24px; letter-spacing: -.02em; margin: 0; }
+  .lead { color: var(--text-2); margin: 4px 0 0; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; box-shadow: var(--shadow); }
+  .card h2 { font-size: 15px; margin: 0 0 4px; }
+  .card .sub { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+
+  label.field { display: block; margin-bottom: 16px; }
+  .label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .hint { display: block; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  input[type=url] { width: 100%; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface); outline: none; }
+  input[type=url]:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+
+  .drop { display: grid; place-items: center; gap: 6px; text-align: center; padding: 26px 16px; border: 1.5px dashed var(--border-strong); border-radius: 14px; background: var(--surface-2); cursor: pointer; transition: border-color .15s, background .15s; }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop svg { color: var(--accent); }
+  .drop b { font-size: 14px; }
+  .drop span { color: var(--muted); font-size: 12px; }
+  .file-chip { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+  .file-chip .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-chip .meta { color: var(--muted); font-size: 12px; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; cursor: pointer; }
+  .btn:hover { background: var(--hover); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); border-color: transparent; color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-danger { color: var(--critical); margin-left: auto; }
+  .btn-danger:hover { background: var(--critical-soft); }
+  .btn-link { border: 0; background: none; color: var(--text-2); padding: 0 6px; height: auto; font-weight: 500; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+  .spin { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .alert { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; font-size: 13px; margin-top: 14px; }
+  .alert-error { background: var(--critical-soft); color: var(--critical); }
+  .alert-ok { background: var(--good-soft); color: var(--good-text); }
+  .alert-warn { background: var(--warning-soft); color: var(--warning-text); }
+  .alert ul { margin: 6px 0 0; padding-left: 18px; }
+
+  .status-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .status-head .grow { flex: 1; min-width: 200px; }
+  .status-head .big-logo { width: 64px; height: 64px; object-fit: contain; border-radius: 12px; background: var(--surface-2); padding: 6px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700; text-transform: capitalize; }
+  .badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .badge.active { color: var(--good-text); background: var(--good-soft); }
+  .badge.grace { color: var(--warning-text); background: var(--warning-soft); }
+  .badge.expired, .badge.invalid { color: var(--critical); background: var(--critical-soft); }
+  .badge.unlicensed { color: var(--text-2); background: var(--surface-2); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+  .stat { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat .v { font-size: 17px; font-weight: 650; margin-top: 2px; overflow-wrap: anywhere; }
+  dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0; font-size: 13px; }
+  dl.kv dt { color: var(--muted); }
+  dl.kv dd { margin: 0; overflow-wrap: anywhere; }
+  .events { display: grid; gap: 14px; margin-top: 18px; }
+  .ev-group h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
+  .ev-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ev { padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); font-size: 13px; }
+  .ev small { display: block; color: var(--muted); font-size: 11px; }
+  .divider { height: 1px; background: var(--border); margin: 18px 0; }
+  .cams { display: grid; gap: 10px; }
+  .cam { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }
+  .cam-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .cam-head b { flex: 1; min-width: 160px; }
+  .cam .meta { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); }
+  .chip.off { text-decoration: line-through; color: var(--muted); }
+  .badge.online { color: var(--good-text); background: var(--good-soft); }
+  .badge.offline, .badge.not\ running { color: var(--warning-text); background: var(--warning-soft); }
+  .badge.error { color: var(--critical); background: var(--critical-soft); }
+  .unsup { font-size: 12px; color: var(--muted); margin: 10px 0 0; padding-left: 18px; }
+  #btn-lock { margin-left: 12px; }
+  footer { text-align: center; font-size: 12px; color: var(--muted); }
+  footer code { font-size: 11px; }
+
+  @media (max-width: 640px) {
+    header { padding: 12px 16px; }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <img id="hdr-logo" class="logo" alt="" hidden>
+  <div id="hdr-mark" class="mark" aria-hidden="true">e</div>
+  <div>
+    <div id="hdr-name" class="org-name">easycomm AI</div>
+    <div class="org-sub">On-prem AI server</div>
+  </div>
+  <div class="grow"></div>
+  <a id="hdr-dash" href="/" hidden>Open dashboard →</a>
+  <button class="btn btn-link" id="btn-lock" type="button" hidden>Lock</button>
+</header>
+
+<main>
+  <div>
+    <h1 id="title">Activate this device</h1>
+    <p class="lead" id="lead">Upload the activation file you downloaded from the Parogates cloud. The AI server processes no video until it holds a valid licence.</p>
+  </div>
+
+  <!-- admin password -->
+  <section class="card" id="auth-card" hidden>
+    <h2 id="auth-title">Admin password</h2>
+    <p class="sub" id="auth-sub"></p>
+    <form id="auth-form" novalidate>
+      <label class="field">
+        <span class="label">Password</span>
+        <input type="password" id="auth-pw" autocomplete="current-password" required minlength="8">
+      </label>
+      <label class="field" id="auth-pw2-wrap" hidden>
+        <span class="label">Repeat password</span>
+        <input type="password" id="auth-pw2" autocomplete="new-password" minlength="8">
+        <span class="hint">At least 8 characters. Keep it safe: it protects the licence, cameras and the face gallery on this device.</span>
+      </label>
+      <div class="actions"><button class="btn btn-primary" id="btn-auth" type="submit">Continue</button></div>
+      <div id="auth-msg"></div>
+    </form>
+  </section>
+
+  <!-- current licence -->
+  <section class="card" id="status-card" hidden>
+    <div class="status-head">
+      <img id="st-logo" class="big-logo" alt="" hidden>
+      <div class="grow">
+        <h2 id="st-org" style="font-size:18px"></h2>
+        <div id="st-addr" class="sub" style="margin:2px 0 0"></div>
+      </div>
+      <span id="st-badge" class="badge"></span>
+    </div>
+    <div id="st-msg"></div>
+    <div class="stats">
+      <div class="stat"><div class="k">Licence expires</div><div class="v" id="st-exp">—</div></div>
+      <div class="stat"><div class="k">Licensed cameras</div><div class="v" id="st-cams">—</div></div>
+      <div class="stat"><div class="k">AI events</div><div class="v" id="st-evn">—</div></div>
+      <div class="stat"><div class="k">Last successful check</div><div class="v" id="st-last">—</div></div>
+    </div>
+    <dl class="kv" id="st-kv"></dl>
+    <div class="events" id="st-events"></div>
+    <div class="divider"></div>
+    <div class="actions">
+      <button class="btn btn-primary" id="btn-verify" type="button">Check now</button>
+      <button class="btn" id="btn-replace" type="button">Replace licence</button>
+      <button class="btn btn-danger" id="btn-logout" type="button">Log out device</button>
+    </div>
+    <div id="verify-msg"></div>
+  </section>
+
+  <!-- cameras (read-only) -->
+  <section class="card" id="cams-card" hidden>
+    <h2>Cameras</h2>
+    <p class="sub">Cameras and AI events are set up in the Parogates portal. This list is read-only. <span id="cfg-meta"></span></p>
+    <div id="cams-msg"></div>
+    <div class="cams" id="cams"></div>
+    <ul class="unsup" id="unsup"></ul>
+    <div class="actions" style="margin-top:14px">
+      <button class="btn" id="btn-refresh" type="button">Download configuration now</button>
+    </div>
+  </section>
+
+  <!-- activation -->
+  <section class="card" id="activate-card" hidden>
+    <h2 id="act-title">Activation</h2>
+    <p class="sub">The licence binds to this device. One licence works on one device.</p>
+    <form id="act-form" novalidate>
+      <label class="field">
+        <span class="label">Cloud URL</span>
+        <input type="url" id="cloud-url" placeholder="http://192.168.168.37:5000" autocomplete="url" required>
+        <span class="hint">Address of the Parogates cloud. It is filled in from the activation file when you upload one.</span>
+      </label>
+      <span class="label">Activation file</span>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose an activation file">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <b>Drop the activation file here or browse</b>
+        <span>parogates-activation-&lt;company&gt;.json · max 64 KB</span>
+      </div>
+      <div class="file-chip" id="chip" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span class="name" id="chip-name"></span>
+        <span class="meta" id="chip-meta"></span>
+        <button class="btn-link btn" type="button" id="chip-clear" aria-label="Remove file">✕</button>
+      </div>
+      <div class="actions" style="margin-top:18px">
+        <button class="btn btn-primary" id="btn-activate" type="submit" disabled>Activate</button>
+        <button class="btn" id="btn-cancel" type="button" hidden>Cancel</button>
+      </div>
+      <div id="act-msg"></div>
+    </form>
+  </section>
+
+  <footer>Device ID <code id="dev-id">—</code></footer>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const fmtDate = (iso, time = true) => iso
+    ? new Intl.DateTimeFormat("en-ZA", time ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" }).format(new Date(iso))
+    : "—";
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const STATE_TEXT = {
+    active: "Licence is active.",
+    grace: "The cloud cannot be reached. The device keeps working until the offline grace period ends.",
+    expired: "Licence has expired. Jobs are blocked until the licence is renewed or the cloud confirms it again.",
+    invalid: "Licence is not valid. Jobs are stopped.",
+    unlicensed: "This device has no licence yet.",
+  };
+
+  let view = null;
+  let file = null;
+  let replacing = false;
+  let auth = { passwordSet: false, loggedIn: false };
+
+  function alertBox(kind, message, errors) {
+    const list = errors && errors.length
+      ? `<ul>${errors.map((e) => `<li>${esc(e.field ? e.field + ": " : "")}${esc(e.message)}</li>`).join("")}</ul>` : "";
+    return `<div class="alert alert-${kind}" role="${kind === "error" ? "alert" : "status"}"><div>${esc(message)}${list}</div></div>`;
+  }
+
+  function render() {
+    const v = view;
+    const org = v.organization || {};
+    const has = v.state !== "unlicensed";
+    $("dev-id").textContent = v.deviceId;
+
+    // header: logo + name once licensed, "easycomm AI" before
+    const logoUrl = v.hasLogo ? `/setup/logo?t=${encodeURIComponent(org.logoUpdatedAt || "")}` : null;
+    $("hdr-logo").hidden = !(has && logoUrl);
+    if (has && logoUrl) $("hdr-logo").src = logoUrl;
+    $("hdr-mark").hidden = has && !!logoUrl;
+    $("hdr-name").textContent = has && org.name ? org.name : "easycomm AI";
+    $("hdr-dash").hidden = !v.licensed;
+    document.title = has && org.name ? `${org.name} · Device Setup` : "Device Setup";
+
+    $("title").textContent = has ? "Device licence" : "Activate this device";
+    $("lead").hidden = has && !replacing;
+
+    $("status-card").hidden = !has;
+    if (has) {
+      $("st-logo").hidden = !logoUrl;
+      if (logoUrl) $("st-logo").src = logoUrl;
+      $("st-org").textContent = org.name || "—";
+      const a = org.address || {};
+      $("st-addr").textContent = [a.line, a.city, a.province, a.postalCode, a.country].filter(Boolean).join(", ");
+      const badge = $("st-badge");
+      badge.className = `badge ${v.state}`;
+      badge.textContent = v.state;
+      const kind = v.state === "active" ? null : v.state === "grace" ? "warn" : "error";
+      let msg = kind ? alertBox(kind, STATE_TEXT[v.state] + (v.graceEndsAt ? ` Grace period ends ${fmtDate(v.graceEndsAt)}.` : "")) : "";
+      if (v.lastError && v.state !== "active") msg += alertBox(kind || "warn", v.lastError);
+      $("st-msg").innerHTML = msg;
+      $("st-exp").textContent = fmtDate(v.license && v.license.expiresAt, false);
+      $("st-cams").textContent = v.license && v.license.maxCameras != null ? v.license.maxCameras : "—";
+      $("st-evn").textContent = v.events.length;
+      $("st-last").textContent = fmtDate(v.lastVerifiedAt);
+      const rows = [
+        ["Organisation ID", org.id], ["Email", org.email], ["Phone", org.phone], ["Tax number", org.taxNumber],
+        ["Owner", org.ownerName], ["Employees", org.employeesCount], ["Licence ID", v.license && v.license.id],
+        ["Issued", fmtDate(v.license && v.license.issuedAt)], ["Cloud", v.cloudUrl],
+        ["Next automatic check", fmtDate(v.nextCheckAt)],
+      ].filter(([, val]) => val != null && val !== "" && val !== "—");
+      $("st-kv").innerHTML = rows.map(([k, val]) => `<dt>${esc(k)}</dt><dd>${esc(val)}</dd>`).join("");
+      const groups = {};
+      for (const e of v.events) (groups[e.categoryName || e.category || "Other"] ||= []).push(e);
+      $("st-events").innerHTML = Object.keys(groups).length
+        ? Object.entries(groups).map(([g, evs]) => `<div class="ev-group"><h3>${esc(g)}</h3><div class="ev-list">${
+            evs.map((e) => `<div class="ev" title="${esc(e.description)}">${esc(e.name)}<small>${esc(e.code)}</small></div>`).join("")}</div></div>`).join("")
+        : `<div class="sub">No AI events enabled on this licence.</div>`;
+    }
+
+    $("activate-card").hidden = has && !replacing;
+    $("act-title").textContent = has ? "Replace licence" : "Activation";
+    $("btn-cancel").hidden = !(has && replacing);
+    if (!$("cloud-url").value) $("cloud-url").value = v.cloudUrl || "";
+    if (auth.loggedIn) loadCams().catch(() => {});
+  }
+
+  async function load() {
+    const r = await fetch("/setup/license", { cache: "no-store" });
+    if (r.status === 401) { auth.loggedIn = false; showAuth(); return; }
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || `HTTP ${r.status}`);
+    view = await r.json();
+    render();
+  }
+
+  // --- file picking ---
+  function setFile(f) {
+    $("act-msg").innerHTML = "";
+    if (!f) { file = null; $("chip").hidden = true; $("drop").hidden = false; updateBtn(); return; }
+    if (!/\.json$/i.test(f.name)) { $("act-msg").innerHTML = alertBox("error", "Choose a .json activation file."); return; }
+    if (f.size > 64 * 1024) { $("act-msg").innerHTML = alertBox("error", "Activation file is larger than 64 KB."); return; }
+    f.text().then((txt) => {
+      let doc;
+      try { doc = JSON.parse(txt); } catch { $("act-msg").innerHTML = alertBox("error", "Activation file is not valid JSON."); return; }
+      if (!doc || doc.type !== "parogates-activation") { $("act-msg").innerHTML = alertBox("error", "This is not a Parogates activation file."); return; }
+      file = f;
+      if (doc.cloudUrl) $("cloud-url").value = doc.cloudUrl;
+      $("chip-name").textContent = f.name;
+      $("chip-meta").textContent = doc.organization && doc.organization.name ? doc.organization.name : "";
+      $("chip").hidden = false;
+      $("drop").hidden = true;
+      updateBtn();
+    });
+  }
+  const updateBtn = () => { $("btn-activate").disabled = !file || !$("cloud-url").value.trim(); };
+  $("cloud-url").addEventListener("input", updateBtn);
+  $("drop").addEventListener("click", () => $("file").click());
+  $("drop").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } });
+  $("file").addEventListener("change", (e) => setFile(e.target.files[0]));
+  $("chip-clear").addEventListener("click", () => { $("file").value = ""; setFile(null); });
+  ["dragenter", "dragover"].forEach((t) => $("drop").addEventListener(t, (e) => { e.preventDefault(); $("drop").classList.add("over"); }));
+  ["dragleave", "drop"].forEach((t) => $("drop").addEventListener(t, (e) => { e.preventDefault(); $("drop").classList.remove("over"); }));
+  $("drop").addEventListener("drop", (e) => setFile(e.dataTransfer.files[0]));
+
+  function busy(btn, on, label) {
+    btn.disabled = on;
+    btn.innerHTML = on ? `<span class="spin"></span>${esc(label)}` : esc(btn.dataset.label || btn.textContent);
+  }
+  $("btn-activate").dataset.label = "Activate";
+  $("btn-verify").dataset.label = "Check now";
+
+  // --- activate ---
+  $("act-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!file) return;
+    const btn = $("btn-activate");
+    busy(btn, true, "Activating…");
+    $("act-msg").innerHTML = "";
+    const fd = new FormData();
+    fd.append("cloudUrl", $("cloud-url").value.trim());
+    fd.append("file", file, file.name);
+    try {
+      const r = await fetch("/setup/activate", { method: "POST", body: fd });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) { $("act-msg").innerHTML = alertBox("error", body.message || `Activation failed (HTTP ${r.status})`, body.errors); return; }
+      view = body;
+      replacing = false;
+      $("file").value = ""; setFile(null);
+      render();
+      $("verify-msg").innerHTML = alertBox("ok", "Device activated.");
+    } catch {
+      $("act-msg").innerHTML = alertBox("error", "The AI server did not respond.");
+    } finally {
+      busy(btn, false);
+      updateBtn();
+    }
+  });
+
+  // --- verify ---
+  $("btn-verify").addEventListener("click", async () => {
+    const btn = $("btn-verify");
+    busy(btn, true, "Checking…");
+    $("verify-msg").innerHTML = "";
+    try {
+      const r = await fetch("/setup/verify", { method: "POST" });
+      const body = await r.json();
+      view = body;
+      render();
+      const text = { ok: ["ok", "Licence confirmed by the cloud."], offline: ["warn", "The cloud could not be reached."],
+        rate_limited: ["warn", "Too many attempts. The device retries in 15 minutes."], rejected: ["error", "The cloud rejected the licence."] }[body.outcome];
+      if (text) $("verify-msg").innerHTML = alertBox(text[0], text[1] + (body.outcome !== "ok" && body.lastError ? ` ${body.lastError}` : ""));
+    } catch {
+      $("verify-msg").innerHTML = alertBox("error", "The AI server did not respond.");
+    } finally {
+      busy(btn, false);
+    }
+  });
+
+  // --- logout: forget the licence locally; the activation file must be uploaded again ---
+  $("btn-logout").dataset.label = "Log out device";
+  $("btn-logout").addEventListener("click", async () => {
+    const ok = confirm("Log out this AI server?\n\nThe licence is removed from this device and all running jobs stop. "
+      + "To use it again you must upload an activation file.\n\nNote: the cloud keeps the licence bound to this device "
+      + "until an admin resets it there.");
+    if (!ok) return;
+    const btn = $("btn-logout");
+    busy(btn, true, "Logging out…");
+    try {
+      const r = await fetch("/setup/logout", { method: "POST" });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || `HTTP ${r.status}`);
+      view = await r.json();
+      replacing = false;
+      render();
+      $("verify-msg").innerHTML = "";
+      $("activate-card").insertAdjacentHTML("afterbegin", alertBox("ok", "Logged out. Upload an activation file to connect this device again."));
+    } catch (e) {
+      $("verify-msg").innerHTML = alertBox("error", `Logout failed: ${e.message}`);
+    } finally {
+      busy(btn, false);
+    }
+  });
+
+  $("btn-replace").addEventListener("click", () => { replacing = true; render(); $("activate-card").scrollIntoView({ behavior: "smooth" }); });
+  $("btn-cancel").addEventListener("click", () => { replacing = false; $("file").value = ""; setFile(null); render(); });
+
+  // --- admin password ---
+  function showAuth() {
+    const setting = !auth.passwordSet;
+    for (const id of ["status-card", "activate-card", "cams-card"]) $(id).hidden = true;
+    $("auth-card").hidden = false;
+    $("btn-lock").hidden = true;
+    $("lead").hidden = true;
+    $("title").textContent = setting ? "Secure this device" : "Device setup";
+    $("auth-title").textContent = setting ? "Create the admin password" : "Log in";
+    $("auth-sub").textContent = setting
+      ? "First run: choose the local admin password for this AI server's setup pages."
+      : "Enter the local admin password of this AI server.";
+    $("auth-pw2-wrap").hidden = !setting;
+    $("auth-pw").autocomplete = setting ? "new-password" : "current-password";
+    $("auth-pw").focus();
+  }
+  $("auth-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pw = $("auth-pw").value;
+    $("auth-msg").innerHTML = "";
+    if (!auth.passwordSet && pw !== $("auth-pw2").value) { $("auth-msg").innerHTML = alertBox("error", "The passwords do not match."); return; }
+    const btn = $("btn-auth");
+    busy(btn, true, "Checking…");
+    try {
+      const r = await fetch(auth.passwordSet ? "/setup/auth/login" : "/setup/auth/password",
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw }) });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.message || `HTTP ${r.status}`);
+      auth = body;
+      $("auth-pw").value = $("auth-pw2").value = "";
+      await start();
+    } catch (err) {
+      $("auth-msg").innerHTML = alertBox("error", err.message);
+    } finally {
+      busy(btn, false);
+    }
+  });
+  $("btn-auth").dataset.label = "Continue";
+  $("btn-lock").addEventListener("click", async () => {
+    await fetch("/setup/auth/logout", { method: "POST" }).catch(() => {});
+    auth.loggedIn = false;
+    showAuth();
+  });
+
+  // --- cameras ---
+  function renderCams(c) {
+    if (!view || view.state === "unlicensed") { $("cams-card").hidden = true; return; }
+    $("cams-card").hidden = false;
+    const cfg = c.config || {};
+    $("cfg-meta").textContent = cfg.version ? `Configuration ${cfg.version}, checked ${fmtDate(cfg.fetchedAt ? new Date(cfg.fetchedAt * 1000).toISOString() : null)}.` : "No configuration downloaded yet.";
+    $("cams-msg").innerHTML = (c.engine && !c.engine.running && c.engine.suspendedReason ? alertBox("warn", `Cameras stopped: ${c.engine.suspendedReason}`) : "")
+      + (cfg.lastError ? alertBox("warn", cfg.lastError) : "");
+    $("cams").innerHTML = c.cameras.length ? c.cameras.map((cam) => `<div class="cam">
+        <div class="cam-head"><b>${esc(cam.name || cam.id)}</b><span class="badge ${esc(cam.status)}">${esc(cam.status)}</span>
+          ${cam.fps ? `<span class="chip">${esc(cam.fps)} fps</span>` : ""}</div>
+        <div class="meta">${esc([cam.project, cam.location, cam.floor, cam.position].filter(Boolean).join(" · "))}</div>
+        <div class="meta">${esc(cam.url)}${cam.message ? ` · ${esc(cam.message)}` : ""}</div>
+        <div class="chips">${cam.events.map((e) => `<span class="chip ${e.running ? "" : "off"}" title="${esc(e.code)}${e.running ? "" : " (not running on this device)"}">${esc(e.name || e.code)}</span>`).join("")}</div>
+      </div>`).join("") : `<div class="sub">No cameras assigned to this device in the portal yet.</div>`;
+    const un = c.unsupportedEvents || [];
+    $("unsup").innerHTML = un.map((u) => `<li>${esc(u.event)} on ${esc(u.camera)}: ${esc(u.reason)}</li>`).join("");
+  }
+  async function loadCams() {
+    const r = await fetch("/setup/cameras", { cache: "no-store" });
+    if (r.ok) renderCams(await r.json());
+  }
+  $("btn-refresh").dataset.label = "Download configuration now";
+  $("btn-refresh").addEventListener("click", async () => {
+    const btn = $("btn-refresh");
+    busy(btn, true, "Downloading…");
+    try {
+      const r = await fetch("/setup/config/refresh", { method: "POST" });
+      const body = await r.json().catch(() => ({}));
+      if (body.cameras) renderCams(body);
+      $("cams-msg").insertAdjacentHTML("afterbegin", r.ok
+        ? alertBox("ok", body.changed ? "New configuration downloaded and applied." : "Configuration is up to date.")
+        : alertBox("error", body.message || `HTTP ${r.status}`));
+    } finally {
+      busy(btn, false);
+    }
+  });
+
+  async function start() {
+    auth = await (await fetch("/setup/auth", { cache: "no-store" })).json();
+    if (!auth.loggedIn) { showAuth(); return; }
+    $("auth-card").hidden = true;
+    $("btn-lock").hidden = false;
+    await load();
+  }
+
+  start().catch((e) => { document.querySelector("main").insertAdjacentHTML("afterbegin", alertBox("error", e.message)); });
+  setInterval(() => {
+    if (!replacing && !document.hidden && auth.loggedIn) load().catch(() => {});
+  }, 30000);
+})();
+</script>
+</body>
+</html>

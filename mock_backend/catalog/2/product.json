@@ -1,0 +1,15 @@
+{
+  "id": 2,
+  "code": "PRD-002",
+  "name": "Mineral Water 1.5L",
+  "sku": "WAT-15",
+  "category": "Beverages",
+  "detectionLabel": "bottle",
+  "dimensions": {
+    "length": 11,
+    "width": 11,
+    "height": 31,
+    "unit": "cm"
+  },
+  "updatedAt": "2026-10-29T09:58:00Z"
+}

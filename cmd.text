@@ -1,0 +1,12 @@
+To start it again:
+sudo systemctl enable --now parogates-vision
+
+The dashboard is then at http://192.168.1.116:8090/. Give it about 15 seconds after starting.
+Optional, only if you're working on the frontend (live-reload dev server on port 5173):
+cd /mnt/ssd/parogates-vision/frontend && npm run dev
+
+Other useful commands:
+systemctl status parogates-vision            # is it running?
+sudo systemctl stop parogates-vision         # stop until the next reboot
+sudo systemctl disable --now parogates-vision   # stop and keep it off after reboots (what I just did)
+journalctl -u parogates-vision -f            # follow its log

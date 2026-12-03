@@ -1,0 +1,14 @@
+{
+  "type": "parogates-activation",
+  "version": 1,
+  "cloudUrl": "http://127.0.0.1:5050",
+  "activateUrl": "http://127.0.0.1:5050/api/v1/licensing/activate",
+  "organization": {
+    "id": "org_f799cb2e55869c1671",
+    "name": "Golden Fields Oils (Pty) Ltd",
+    "email": "ops@example.co.za"
+  },
+  "activationCode": "8a8gnCCs8DvQ1UVU5la3dyrGASBBLt_-",
+  "issuedAt": "2026-11-20T10:52:30.000Z",
+  "instructions": "Upload this file on the AI server's /setup page."
+}
